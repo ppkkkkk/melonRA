@@ -21,6 +21,9 @@ jobs:
   build-macos:
     strategy:
       fail-fast: false
+      # one at a time: only one Mac runner is free at once, and a job left
+      # waiting in the queue is cancelled after 15 minutes
+      max-parallel: 1
       matrix:
         arch: [x86_64, arm64]
 
