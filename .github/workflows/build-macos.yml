@@ -18,12 +18,12 @@ env:
   MELONDS_BUILD_PROVIDER: GitHub Actions
 
 jobs:
-  # Both architectures are built on the same runner, one after the other:
-  # often only one Mac runner is free, and a job left waiting for a second one
-  # is cancelled after 15 minutes.
+  # Both architectures are built on one Intel runner, one after the other.
+  # GitHub's Apple Silicon runners are short on capacity: jobs waiting for one
+  # are often never picked up and get cancelled.
   build-macos:
     name: Universal binary
-    runs-on: macos-15
+    runs-on: macos-15-intel
     permissions:
       contents: write
 
@@ -43,8 +43,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-universal-osx-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-universal-osx-
+          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-universal-osx-intel-
       # first run after the switch: start from the old per-architecture caches
       - name: Restore x86_64 vcpkg cache
         if: steps.cache.outputs.cache-matched-key == ''
@@ -97,7 +97,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-universal-osx-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
       - name: Collect app bundles
         shell: bash
         run: |
