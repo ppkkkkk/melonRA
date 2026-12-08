@@ -18,17 +18,14 @@ env:
   MELONDS_BUILD_PROVIDER: GitHub Actions
 
 jobs:
+  # Both architectures are built on the same runner, one after the other:
+  # often only one Mac runner is free, and a job left waiting for a second one
+  # is cancelled after 15 minutes.
   build-macos:
-    strategy:
-      fail-fast: false
-      # one at a time: only one Mac runner is free at once, and a job left
-      # waiting in the queue is cancelled after 15 minutes
-      max-parallel: 1
-      matrix:
-        arch: [x86_64, arm64]
-
-    name: ${{ matrix.arch }}
+    name: Universal binary
     runs-on: macos-15
+    permissions:
+      contents: write
 
     env:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_cache,readwrite
@@ -42,20 +39,48 @@ jobs:
       - name: Set up CMake
         uses: lukka/get-cmake@latest
       - name: Restore vcpkg cache
+        id: cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-${{ matrix.arch }}-osx-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-${{ matrix.arch }}-osx-
+          key: vcpkg-universal-osx-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-universal-osx-
+      # first run after the switch: start from the old per-architecture caches
+      - name: Restore x86_64 vcpkg cache
+        if: steps.cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-x86_64-osx-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-x86_64-osx-
+      - name: Restore arm64 vcpkg cache
+        if: steps.cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache_arm64
+          key: vcpkg-arm64-osx-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-arm64-osx-
+      - name: Merge vcpkg caches
+        if: steps.cache.outputs.cache-matched-key == ''
+        shell: bash
+        run: |
+          mkdir -p vcpkg_cache
+          if [ -d vcpkg_cache_arm64 ]; then cp -Rn vcpkg_cache_arm64/. vcpkg_cache/ || true; rm -rf vcpkg_cache_arm64; fi
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
           vcpkgJsonGlob: vcpkg.json
-      - name: Build
+      - name: Build (arm64)
         uses: lukka/run-cmake@v10
         with:
-          configurePreset: release-mac-${{ matrix.arch }}
-          buildPreset: release-mac-${{ matrix.arch }}
+          configurePreset: release-mac-arm64
+          buildPreset: release-mac-arm64
+          configurePresetAdditionalArgs: "['-DMELONDS_EMBED_BUILD_INFO=ON']"
+      - name: Build (x86_64)
+        uses: lukka/run-cmake@v10
+        with:
+          configurePreset: release-mac-x86_64
+          buildPreset: release-mac-x86_64
           configurePresetAdditionalArgs: "['-DMELONDS_EMBED_BUILD_INFO=ON']"
       # the job log isn't always reachable: repeat the failing part of the
       # build and show the compiler's errors as annotations
@@ -63,50 +88,25 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          cmake --build --preset release-mac-${{ matrix.arch }} -- -k 0 2>&1 | grep -E "error[: ]" | head -40 | sed 's/^/::error::/' || true
-      - name: Compress app bundle
-        shell: bash
-        run: |
-          cd build/release-mac-${{ matrix.arch }}
-          zip -r -y ../../melonRA-macOS-${{ matrix.arch }}.zip melonRA.app
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: melonRA-macOS-${{ matrix.arch }}
-          path: melonRA-macOS-${{ matrix.arch }}.zip
-          retention-days: 1
-          archive: false
+          for a in arm64 x86_64; do
+            [ -d build/release-mac-$a ] || continue
+            cmake --build --preset release-mac-$a -- -k 0 2>&1 | grep -E "error[: ]" | head -40 | sed 's/^/::error::/' || true
+          done
       - name: Save vcpkg cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-${{ matrix.arch }}-osx-${{ hashFiles('vcpkg.json') }}
-
-  universal-binary:
-    name: Universal binary
-    needs: [build-macos]
-    runs-on: macos-15
-    continue-on-error: true
-    permissions:
-      contents: write
-    steps:
-      - name: Download x86_64
-        uses: actions/download-artifact@v8
-        with:
-          name: melonRA-macOS-x86_64.zip
-          path: x86_64
-          skip-decompress: true
-      - name: Download arm64
-        uses: actions/download-artifact@v8
-        with:
-          name: melonRA-macOS-arm64.zip
-          path: arm64
-          skip-decompress: true
+          key: vcpkg-universal-osx-${{ hashFiles('vcpkg.json') }}
+      - name: Collect app bundles
+        shell: bash
+        run: |
+          mkdir -p x86_64 arm64
+          cp -a build/release-mac-x86_64/melonRA.app x86_64/
+          cp -a build/release-mac-arm64/melonRA.app arm64/
       - name: Combine app bundles
         shell: bash
         run: |
-          unzip x86_64/*.zip -d x86_64
-          unzip arm64/*.zip -d arm64
           lipo {x86_64,arm64}/melonRA.app/Contents/MacOS/melonRA -create -output melonRA
           cp -a arm64/melonRA.app melonRA.app
           cp melonRA melonRA.app/Contents/MacOS/melonRA
@@ -118,11 +118,6 @@ jobs:
           name: melonRA-macOS-universal
           path: melonRA-macOS-universal.zip
           archive: false
-      - name: Check out sources (release script)
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
-        uses: actions/checkout@v6
-        with:
-          path: src
       - name: Publish versioned release
         if: github.ref_type == 'tag'
         env:
@@ -130,9 +125,9 @@ jobs:
         run: |
           file="melonRA-${GITHUB_REF_NAME#v}-macOS-universal.zip"
           cp melonRA-macOS-universal.zip "$file"
-          src/tools/ci-release.sh "$file"
+          tools/ci-release.sh "$file"
       - name: Update nightly release
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: src/tools/ci-release.sh melonRA-macOS-universal.zip
+        run: tools/ci-release.sh melonRA-macOS-universal.zip
