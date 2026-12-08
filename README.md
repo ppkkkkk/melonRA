@@ -42,10 +42,11 @@ NOTE: This picture is for demonstration purposes only. As of 11/08 you cannot ye
 ## Getting started
 
 1. Download the [latest release](https://github.com/ppkkkkk/melonRA/releases/latest):
-   `melonRA-<version>-windows-x86_64.zip` for Windows, or the Linux AppImage. Unzip it anywhere and run
-   `melonRA.exe`. To try the newest changes before a release, use the
-   [nightly build](https://github.com/ppkkkkk/melonRA/releases/tag/nightly) (Windows and Linux),
-   or build it yourself (see below).
+   `melonRA-<version>-windows-x86_64.zip` for Windows, the Linux AppImage, or
+   `melonRA-<version>-macOS-universal.zip` for Mac. Unzip it anywhere and run `melonRA.exe` (or
+   `melonRA.app`). To try the newest changes before a release, use the
+   [nightly build](https://github.com/ppkkkkk/melonRA/releases/tag/nightly), or build it yourself
+   (see below).
 2. Set up melonDS as usual (BIOS/firmware are optional, see the original README below).
    Click **Add Folder...** on the main screen (or the **Game folders** list in **Config → Path Settings**) to list your
    games there.

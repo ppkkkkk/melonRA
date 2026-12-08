@@ -116,7 +116,7 @@ jobs:
           path: melonRA-macOS-universal.zip
           archive: false
       - name: Check out sources (release script)
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
         uses: actions/checkout@v6
         with:
           path: src
@@ -128,3 +128,8 @@ jobs:
           file="melonRA-${GITHUB_REF_NAME#v}-macOS-universal.zip"
           cp melonRA-macOS-universal.zip "$file"
           src/tools/ci-release.sh "$file"
+      - name: Update nightly release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: src/tools/ci-release.sh melonRA-macOS-universal.zip

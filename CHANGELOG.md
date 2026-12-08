@@ -6,6 +6,10 @@ melonRA versions are `MAJOR.MINOR.PATCH`:
 - **MINOR** goes up for feature releases.
 - **PATCH** goes up for small updates and bug fixes.
 
+## Unreleased
+
+- The nightly build now includes macOS (`melonRA-macOS-universal.zip`), not only Windows and Linux.
+
 ## 0.5.1
 
 - **Changed:** playing offline is now always Casual. When melonRA falls back to saved achievement
