@@ -9,8 +9,15 @@ add_library(rcheevos STATIC
     src/api/rc_api_user.c
 
     src/client/rc_client.c
+    src/client/rc_client_async.c
+    src/client/rc_client_do_frame.c
     src/client/rc_client_external.c
+    src/client/rc_client_game.c
+    src/client/rc_client_info.c
+    src/client/rc_client_load.c
     src/client/rc_client_raintegration.c
+    src/client/rc_client_server.c
+    src/client/rc_client_user.c
 
     src/hash/aes.c
     src/hash/rc_cdreader.c

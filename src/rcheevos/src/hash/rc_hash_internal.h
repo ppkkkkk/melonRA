@@ -6,6 +6,40 @@
 
 RC_BEGIN_C_DECLS
 
+enum {
+  RC_HASH_ALG_NONE = 0,
+  RC_HASH_ALG_FULL_FILE,
+  RC_HASH_ALG_ROM_ARCADE,
+  RC_HASH_ALG_ROM_ARDUBOY,
+  RC_HASH_ALG_ROM_ATARI7800,
+  RC_HASH_ALG_ROM_DS,
+  RC_HASH_ALG_ROM_LYNX,
+  RC_HASH_ALG_ROM_NEOGEO,
+  RC_HASH_ALG_ROM_NES,
+  RC_HASH_ALG_ROM_N64,
+  RC_HASH_ALG_ROM_PCE,
+  RC_HASH_ALG_ROM_SCV,
+  RC_HASH_ALG_ROM_SNES,
+  RC_HASH_ALG_DISC_3DO,
+  RC_HASH_ALG_DISC_DREAMCAST,
+  RC_HASH_ALG_DISC_FMTOWNS,
+  RC_HASH_ALG_DISC_GAMECUBE,
+  RC_HASH_ALG_DISC_JAGUARCD,
+  RC_HASH_ALG_DISC_NEOGEOCD,
+  RC_HASH_ALG_DISC_PCENGINECD,
+  RC_HASH_ALG_DISC_PCFX,
+  RC_HASH_ALG_DISC_PSX,
+  RC_HASH_ALG_DISC_PS2,
+  RC_HASH_ALG_DISC_PS3,
+  RC_HASH_ALG_DISC_PSP,
+  RC_HASH_ALG_DISC_SEGACD_SATURN,
+  RC_HASH_ALG_DISC_WII,
+  RC_HASH_ALG_ENC_3DS,
+  RC_HASH_ALG_ZIP_ARDUBOYFX,
+  RC_HASH_ALG_ZIP_MSDOS,
+  RC_HASH_ALG_ZIP_ZEEBO
+};
+
 /* hash.c */
 
 void* rc_file_open(const rc_hash_iterator_t* iterator, const char* path);
@@ -32,6 +66,7 @@ int rc_hash_buffer(char hash[33], const uint8_t* buffer, size_t buffer_size, con
 void rc_hash_byteswap16(uint8_t* buffer, const uint8_t* stop);
 void rc_hash_byteswap32(uint8_t* buffer, const uint8_t* stop);
 
+int rc_hash_get_algorithm(const rc_hash_iterator_t* iterator, uint32_t console_id);
 
 const char* rc_path_get_filename(const char* path);
 const char* rc_path_get_extension(const char* path);
@@ -87,6 +122,7 @@ int rc_hash_buffered_file(char hash[33], uint32_t console_id, const rc_hash_iter
 
   int rc_hash_3do(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_dreamcast(char hash[33], const rc_hash_iterator_t* iterator);
+  int rc_hash_fmtowns(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_gamecube(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_neogeo_cd(char hash[33], const rc_hash_iterator_t* iterator);
@@ -111,6 +147,7 @@ int rc_hash_buffered_file(char hash[33], uint32_t console_id, const rc_hash_iter
   /* hash_zip.c */
   int rc_hash_ms_dos(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_arduboyfx(char hash[33], const rc_hash_iterator_t* iterator);
+  int rc_hash_zeebo(char hash[33], const rc_hash_iterator_t* iterator);
 #endif
 
 RC_END_C_DECLS

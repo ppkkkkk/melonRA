@@ -17,7 +17,11 @@ rc_api_host_t g_host = { NULL, NULL };
 
 /* --- rc_json --- */
 
-static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* fields, size_t field_count, uint32_t* fields_seen);
+#define RC_JSON_MAX_DEPTH 32
+
+static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* fields, size_t field_count,
+  rc_json_field_t* additional_fields, size_t additional_field_count,
+  uint32_t* fields_seen);
 static int rc_json_parse_array(rc_json_iterator_t* iterator, rc_json_field_t* field);
 
 static int rc_json_match_char(rc_json_iterator_t* iterator, char c)
@@ -108,17 +112,27 @@ static int rc_json_parse_field(rc_json_iterator_t* iterator, rc_json_field_t* fi
       break;
 
     case '[': /* array */
+      if (iterator->depth > RC_JSON_MAX_DEPTH)
+        return RC_INVALID_JSON;
+      ++iterator->depth;
+
       result = rc_json_parse_array(iterator, field);
       if (result != RC_OK)
         return result;
 
+      --iterator->depth;
       break;
 
     case '{': /* object */
-      result = rc_json_parse_object(iterator, NULL, 0, &field->array_size);
+      if (iterator->depth > RC_JSON_MAX_DEPTH)
+        return RC_INVALID_JSON;
+      ++iterator->depth;
+
+      result = rc_json_parse_object(iterator, NULL, 0, NULL, 0, &field->array_size);
       if (result != RC_OK)
         return result;
 
+      --iterator->depth;
       break;
 
     default: /* non-quoted text [true,false,null] */
@@ -199,7 +213,9 @@ static int rc_json_get_next_field(rc_json_iterator_t* iterator, rc_json_field_t*
   return RC_OK;
 }
 
-static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* fields, size_t field_count, uint32_t* fields_seen) {
+static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* fields, size_t field_count,
+                                rc_json_field_t* additional_fields, size_t additional_field_count,
+                                uint32_t* fields_seen) {
   size_t i;
   uint32_t num_fields = 0;
   rc_json_field_t field;
@@ -223,12 +239,23 @@ static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* f
     if (result != RC_OK)
       return result;
 
+    /* NOTE: if one field is specified in both collections, it will get populated in both. */
     for (i = 0; i < field_count; ++i) {
       if (!fields[i].value_start && fields[i].name_len == field.name_len &&
           memcmp(fields[i].name, field.name, field.name_len) == 0) {
         fields[i].value_start = field.value_start;
         fields[i].value_end = field.value_end;
         fields[i].array_size = field.array_size;
+        break;
+      }
+    }
+
+    for (i = 0; i < additional_field_count; ++i) {
+      if (!additional_fields[i].value_start && additional_fields[i].name_len == field.name_len &&
+        memcmp(additional_fields[i].name, field.name, field.name_len) == 0) {
+        additional_fields[i].value_start = field.value_start;
+        additional_fields[i].value_end = field.value_end;
+        additional_fields[i].array_size = field.array_size;
         break;
       }
     }
@@ -259,7 +286,7 @@ int rc_json_get_object_string_length(const char* json) {
   iterator.json = json;
   iterator.end = json + (1024 * 1024 * 1024); /* arbitrary 1GB limit on JSON response */
 
-  rc_json_parse_object(&iterator, NULL, 0, NULL);
+  rc_json_parse_object(&iterator, NULL, 0, NULL, 0, NULL);
 
   if (iterator.json == json) /* not JSON */
     return (int)strlen(json);
@@ -319,6 +346,8 @@ static int rc_json_convert_error_code(const char* server_error_code)
         return RC_INVALID_CREDENTIALS;
       if (strcmp(server_error_code, "invalid_parameter") == 0)
         return RC_INVALID_STATE;
+      if (strcmp(server_error_code, "internal_error") == 0)
+        return RC_API_FAILURE;
       break;
 
     case 'm':
@@ -331,6 +360,18 @@ static int rc_json_convert_error_code(const char* server_error_code)
         return RC_NOT_FOUND;
       break;
 
+    case 't':
+      if (strcmp(server_error_code, "too_many_requests") == 0)
+        return RC_INVALID_STATE;
+      break;
+
+    case 'u':
+      if (strcmp(server_error_code, "unsupported_client") == 0)
+        return RC_ACCESS_DENIED;
+      if (strcmp(server_error_code, "unsupported_system") == 0)
+        return RC_INVALID_STATE;
+      break;
+
     default:
       break;
   }
@@ -341,21 +382,18 @@ static int rc_json_convert_error_code(const char* server_error_code)
 int rc_json_parse_server_response(rc_api_response_t* response, const rc_api_server_response_t* server_response, rc_json_field_t* fields, size_t field_count) {
   int result;
 
-#ifndef NDEBUG
-  if (field_count < 2)
-    return RC_INVALID_STATE;
-  if (strcmp(fields[0].name, "Success") != 0)
-    return RC_INVALID_STATE;
-  if (strcmp(fields[1].name, "Error") != 0)
-    return RC_INVALID_STATE;
-#endif
+  rc_json_field_t common_fields[] = {
+    RC_JSON_NEW_FIELD("Success"),
+    RC_JSON_NEW_FIELD("Error"),
+    RC_JSON_NEW_FIELD("Code")
+  };
 
+  response->succeeded = 0;
   response->error_message = NULL;
+  response->error_code = NULL;
 
-  if (!server_response) {
-    response->succeeded = 0;
+  if (!server_response)
     return RC_NO_RESPONSE;
-  }
 
   if (server_response->http_status_code == RC_API_SERVER_RESPONSE_CLIENT_ERROR ||
       server_response->http_status_code == RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR) {
@@ -396,16 +434,19 @@ int rc_json_parse_server_response(rc_api_response_t* response, const rc_api_serv
     memset(&iterator, 0, sizeof(iterator));
     iterator.json = server_response->body;
     iterator.end = server_response->body + server_response->body_length;
-    result = rc_json_parse_object(&iterator, fields, field_count, NULL);
 
-    rc_json_get_optional_string(&response->error_message, response, &fields[1], "Error", NULL);
-    rc_json_get_optional_bool(&response->succeeded, &fields[0], "Success", 1);
+    result = rc_json_parse_object(&iterator, fields, field_count, common_fields, sizeof(common_fields) / sizeof(common_fields[0]), NULL);
 
-    /* Code will be the third field in the fields array, but may not always be present */
-    if (field_count > 2 && strcmp(fields[2].name, "Code") == 0) {
-      rc_json_get_optional_string(&response->error_code, response, &fields[2], "Code", NULL);
+    if (result == RC_OK) {
+      /* Parse suceeded. Look for status fields. */
+      rc_json_get_optional_bool(&response->succeeded, &common_fields[0], "Success", 1);
+      rc_json_get_optional_string(&response->error_message, response, &common_fields[1], "Error", NULL);
+      rc_json_get_optional_string(&response->error_code, response, &common_fields[2], "Code", NULL);
+
       if (response->error_code != NULL)
         result = rc_json_convert_error_code(response->error_code);
+      else if (!response->succeeded && response->error_message)
+        result = RC_API_FAILURE;
     }
   }
 
@@ -447,7 +488,7 @@ int rc_json_get_required_object(rc_json_field_t* fields, size_t field_count, rc_
   memset(&iterator, 0, sizeof(iterator));
   iterator.json = field->value_start;
   iterator.end = field->value_end;
-  return (rc_json_parse_object(&iterator, fields, field_count, &field->array_size) == RC_OK);
+  return (rc_json_parse_object(&iterator, fields, field_count, NULL, 0, &field->array_size) == RC_OK);
 }
 
 static int rc_json_get_array_entry_value(rc_json_field_t* field, rc_json_iterator_t* iterator) {
@@ -607,7 +648,7 @@ int rc_json_get_array_entry_object(rc_json_field_t* fields, size_t field_count, 
   if (iterator->json >= iterator->end)
     return 0;
 
-  if (rc_json_parse_object(iterator, fields, field_count, NULL) != RC_OK)
+  if (rc_json_parse_object(iterator, fields, field_count, NULL, 0, NULL) != RC_OK)
     return 0;
 
   rc_json_skip_whitespace(iterator);
@@ -851,7 +892,7 @@ void rc_json_get_optional_string(const char** out, rc_api_response_t* response, 
 }
 
 int rc_json_get_required_string(const char** out, rc_api_response_t* response, const rc_json_field_t* field, const char* field_name) {
-  if (rc_json_get_string(out, &response->buffer, field, field_name))
+  if (rc_json_get_string(out, &response->buffer, field, field_name) && *out)
     return 1;
 
   return rc_json_missing_field(response, field);
@@ -1616,6 +1657,7 @@ int rc_api_init_fetch_image_request_hosted(rc_api_request_t* request, const rc_a
 const char* rc_api_build_avatar_url(rc_buffer_t* buffer, uint32_t image_type, const char* image_name) {
   rc_api_fetch_image_request_t image_request;
   rc_api_request_t request;
+  const char* url = NULL;
   int result;
 
   memset(&image_request, 0, sizeof(image_request));
@@ -1623,8 +1665,10 @@ const char* rc_api_build_avatar_url(rc_buffer_t* buffer, uint32_t image_type, co
   image_request.image_name = image_name;
 
   result = rc_api_init_fetch_image_request(&request, &image_request);
-  if (result == RC_OK)
-    return rc_buffer_strcpy(buffer, request.url);
+  if (result == RC_OK) {
+    url = rc_buffer_strcpy(buffer, request.url);
+    rc_api_destroy_request(&request);
+  }
 
-  return NULL;
+  return url;
 }

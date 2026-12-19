@@ -58,8 +58,6 @@ int rc_api_process_fetch_achievement_info_server_response(rc_api_fetch_achieveme
   int result;
 
   rc_json_field_t fields[] = {
-    RC_JSON_NEW_FIELD("Success"),
-    RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("AchievementID"),
     RC_JSON_NEW_FIELD("Response")
     /* unused fields
@@ -89,9 +87,9 @@ int rc_api_process_fetch_achievement_info_server_response(rc_api_fetch_achieveme
   if (result != RC_OK)
     return result;
 
-  if (!rc_json_get_required_unum(&response->id, &response->response, &fields[2], "AchievementID"))
+  if (!rc_json_get_required_unum(&response->id, &response->response, &fields[0], "AchievementID"))
       return RC_MISSING_VALUE;
-  if (!rc_json_get_required_object(response_fields, sizeof(response_fields) / sizeof(response_fields[0]), &response->response, &fields[3], "Response"))
+  if (!rc_json_get_required_object(response_fields, sizeof(response_fields) / sizeof(response_fields[0]), &response->response, &fields[1], "Response"))
     return RC_MISSING_VALUE;
 
   if (!rc_json_get_required_unum(&response->num_awarded, &response->response, &response_fields[0], "NumEarned"))
@@ -192,8 +190,6 @@ int rc_api_process_fetch_leaderboard_info_server_response(rc_api_fetch_leaderboa
   char format[16];
 
   rc_json_field_t fields[] = {
-    RC_JSON_NEW_FIELD("Success"),
-    RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("LeaderboardData")
   };
 
@@ -228,7 +224,7 @@ int rc_api_process_fetch_leaderboard_info_server_response(rc_api_fetch_leaderboa
   if (result != RC_OK)
     return result;
 
-  if (!rc_json_get_required_object(leaderboarddata_fields, sizeof(leaderboarddata_fields) / sizeof(leaderboarddata_fields[0]), &response->response, &fields[2], "LeaderboardData"))
+  if (!rc_json_get_required_object(leaderboarddata_fields, sizeof(leaderboarddata_fields) / sizeof(leaderboarddata_fields[0]), &response->response, &fields[0], "LeaderboardData"))
     return RC_MISSING_VALUE;
 
   if (!rc_json_get_required_unum(&response->id, &response->response, &leaderboarddata_fields[0], "LBID"))
@@ -243,8 +239,9 @@ int rc_api_process_fetch_leaderboard_info_server_response(rc_api_fetch_leaderboa
     return RC_MISSING_VALUE;
   if (!rc_json_get_required_unum(&response->game_id, &response->response, &leaderboarddata_fields[6], "GameID"))
     return RC_MISSING_VALUE;
-  if (!rc_json_get_required_string(&response->author, &response->response, &leaderboarddata_fields[7], "LBAuthor"))
-    return RC_MISSING_VALUE;
+  rc_json_get_optional_string(&response->author, &response->response, &leaderboarddata_fields[7], "LBAuthor", "");
+  if (!response->author)
+    response->author = ""; /* Deleted user. Ensure we don't pass NULL out to client */
   if (!rc_json_get_required_datetime(&response->created, &response->response, &leaderboarddata_fields[8], "LBCreated"))
     return RC_MISSING_VALUE;
   if (!rc_json_get_required_datetime(&response->updated, &response->response, &leaderboarddata_fields[9], "LBUpdated"))
@@ -356,8 +353,6 @@ int rc_api_process_fetch_games_list_server_response(rc_api_fetch_games_list_resp
   int result;
 
   rc_json_field_t fields[] = {
-    RC_JSON_NEW_FIELD("Success"),
-    RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("Response")
   };
 
@@ -380,7 +375,7 @@ int rc_api_process_fetch_games_list_server_response(rc_api_fetch_games_list_resp
   if (result != RC_OK)
     return result;
 
-  if (!rc_json_get_required_array(&response->num_entries, &array_field, &response->response, &fields[2], "Response"))
+  if (!rc_json_get_required_array(&response->num_entries, &array_field, &response->response, &fields[0], "Response"))
     return RC_MISSING_VALUE;
 
   if (response->num_entries) {
@@ -479,8 +474,6 @@ int rc_api_process_fetch_game_titles_server_response(rc_api_fetch_game_titles_re
   int result;
 
   rc_json_field_t fields[] = {
-    RC_JSON_NEW_FIELD("Success"),
-    RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("Response")
   };
 
@@ -498,7 +491,7 @@ int rc_api_process_fetch_game_titles_server_response(rc_api_fetch_game_titles_re
   if (result != RC_OK)
     return result;
 
-  if (!rc_json_get_required_array(&response->num_entries, &array_field, &response->response, &fields[2], "Response"))
+  if (!rc_json_get_required_array(&response->num_entries, &array_field, &response->response, &fields[0], "Response"))
     return RC_MISSING_VALUE;
 
   if (response->num_entries) {
@@ -519,8 +512,7 @@ int rc_api_process_fetch_game_titles_server_response(rc_api_fetch_game_titles_re
 
       /* ImageIcon will be '/Images/0123456.png' - only return the '0123456' */
       rc_json_extract_filename(&entry_fields[2]);
-      if (!rc_json_get_required_string(&entry->image_name, &response->response, &entry_fields[2], "ImageIcon"))
-        return RC_MISSING_VALUE;
+      rc_json_get_optional_string(&entry->image_name, &response->response, &entry_fields[2], "ImageIcon", NULL);
 
       rc_json_get_optional_string(&entry->image_url, &response->response, &entry_fields[3], "ImageUrl", "");
       if (!entry->image_url || !entry->image_url[0])
@@ -544,9 +536,7 @@ void rc_api_destroy_fetch_game_titles_response(rc_api_fetch_game_titles_response
 
 /* --- Fetch Game Hashes --- */
 
-int rc_api_init_fetch_hash_library_request(rc_api_request_t* request,
-                                           const rc_api_fetch_hash_library_request_t* api_params)
-{
+int rc_api_init_fetch_hash_library_request(rc_api_request_t* request, const rc_api_fetch_hash_library_request_t* api_params) {
   return rc_api_init_fetch_hash_library_request_hosted(request, api_params, &g_host);
 }
 
@@ -570,45 +560,40 @@ int rc_api_init_fetch_hash_library_request_hosted(rc_api_request_t* request,
 }
 
 int rc_api_process_fetch_hash_library_server_response(rc_api_fetch_hash_library_response_t* response,
-                                                      const rc_api_server_response_t* server_response)
-{
+                                                      const rc_api_server_response_t* server_response) {
   rc_api_hash_library_entry_t* entry;
   rc_json_iterator_t iterator;
   rc_json_field_t field;
   int result;
 
   rc_json_field_t fields[] = {
-    RC_JSON_NEW_FIELD("Success"),
-    RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("MD5List"),
   };
 
   memset(response, 0, sizeof(*response));
   rc_buffer_init(&response->response.buffer);
 
-  result =
-    rc_json_parse_server_response(&response->response, server_response, fields, sizeof(fields) / sizeof(fields[0]));
+  result = rc_json_parse_server_response(&response->response, server_response, fields, sizeof(fields) / sizeof(fields[0]));
   if (result != RC_OK)
     return result;
 
-  if (!fields[2].value_start) {
+  if (!fields[0].value_start) {
     /* call rc_json_get_required_object to generate the error message */
-    rc_json_get_required_object(NULL, 0, &response->response, &fields[2], "MD5List");
+    rc_json_get_required_object(NULL, 0, &response->response, &fields[0], "MD5List");
     return RC_MISSING_VALUE;
   }
 
-  response->num_entries = fields[2].array_size;
+  response->num_entries = fields[0].array_size;
   if (response->num_entries > 0) {
     rc_buffer_reserve(&response->response.buffer, response->num_entries * (33 + sizeof(rc_api_hash_library_entry_t)));
 
-    response->entries = (rc_api_hash_library_entry_t*)rc_buffer_alloc(
-      &response->response.buffer, response->num_entries * sizeof(rc_api_hash_library_entry_t));
+    response->entries = (rc_api_hash_library_entry_t*)rc_buffer_alloc(&response->response.buffer, response->num_entries * sizeof(rc_api_hash_library_entry_t));
     if (!response->entries)
       return RC_OUT_OF_MEMORY;
 
     memset(&iterator, 0, sizeof(iterator));
-    iterator.json = fields[2].value_start;
-    iterator.end = fields[2].value_end;
+    iterator.json = fields[0].value_start;
+    iterator.end = fields[0].value_end;
 
     entry = response->entries;
     while (rc_json_get_next_object_field(&iterator, &field)) {
@@ -625,7 +610,6 @@ int rc_api_process_fetch_hash_library_server_response(rc_api_fetch_hash_library_
   return RC_OK;
 }
 
-void rc_api_destroy_fetch_hash_library_response(rc_api_fetch_hash_library_response_t* response)
-{
+void rc_api_destroy_fetch_hash_library_response(rc_api_fetch_hash_library_response_t* response) {
   rc_buffer_destroy(&response->response.buffer);
 }

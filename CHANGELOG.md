@@ -9,6 +9,14 @@ melonRA versions are `MAJOR.MINOR.PATCH`:
 ## Unreleased
 
 - The nightly build now includes macOS (`melonRA-macOS-universal.zip`), not only Windows and Linux.
+- Updated rcheevos to its latest version. Its fixes include a possible buffer overflow in the user
+  agent text, memory leaks when sending unlocks and leaderboard entries, wrong values after progress
+  was restored (save states and rewind), wrong float conversions on ARM (Apple Silicon and Windows
+  on ARM), and leaderboards ignoring the "unsupported" setting.
+- Merged the latest melonDS fixes:
+  - DSi: some DSi games that read the cartridge through the TWL SDK no longer hang while loading.
+  - OpenGL renderer: fixed an out-of-bounds read, which could also slow the OpenGL renderers down.
+  - Build: GCC 16.2 and newer build with link-time optimisation again; dependencies updated.
 
 ## 0.5.1
 
