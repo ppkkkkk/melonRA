@@ -1020,14 +1020,18 @@ void Manager::setOffline(bool on)
 {
     if (offline.exchange(on) == on) return;
 
+    // Achievements earned offline can only count as Casual, so Hardcore goes
+    // off before the saved answer is used. The toolkit has a window and is
+    // only called from the main thread, below.
+    const bool wasHardcore = on && rc_client_get_hardcore_enabled(rcClient) != 0;
+    if (wasHardcore && !raIntegrationLoaded) rc_client_set_hardcore_enabled(rcClient, 0);
+
     // called from HTTP worker threads
-    QMetaObject::invokeMethod(this, [this, on]()
+    QMetaObject::invokeMethod(this, [this, on, wasHardcore]()
     {
         if (on)
         {
-            // achievements earned offline can only count as Casual
-            const bool wasHardcore = rc_client_get_hardcore_enabled(rcClient) != 0;
-            if (wasHardcore) rc_client_set_hardcore_enabled(rcClient, 0);
+            if (wasHardcore && raIntegrationLoaded) rc_client_set_hardcore_enabled(rcClient, 0);
             osd(kColorWarn, wasHardcore
                 ? "RetroAchievements: offline, using saved achievement data. Hardcore is off until "
                   "you're back online; unlocks count as Casual and are submitted later."
@@ -1059,9 +1063,19 @@ void Manager::restoreHardcore()
         osd(kColorInfo, "RetroAchievements: Hardcore mode turns back on when you next start a game");
         return;
     }
+
+    // a game whose achievements are still loading has already been running in
+    // Casual for a moment, so it starts over
+    const int loading = rc_client_get_load_game_state(rcClient);
+    const bool started = loading == RC_CLIENT_LOAD_GAME_STATE_AWAIT_LOGIN ||
+                         loading == RC_CLIENT_LOAD_GAME_STATE_IDENTIFYING_GAME ||
+                         loading == RC_CLIENT_LOAD_GAME_STATE_FETCHING_GAME_DATA ||
+                         loading == RC_CLIENT_LOAD_GAME_STATE_STARTING_SESSION;
+
     rc_client_set_hardcore_enabled(rcClient, 1);
     reloadDisplayOptions();
     emit stateChanged();
+    if (started) emit resetRequested();
 }
 
 void Manager::submitSavedQueue()

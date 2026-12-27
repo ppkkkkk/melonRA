@@ -46,7 +46,8 @@ NOTE: This picture is for demonstration purposes only. As of 11/08 you cannot ye
    `melonRA-<version>-macOS-universal.zip` for Mac. Unzip it anywhere and run `melonRA.exe` (or
    `melonRA.app`). To try the newest changes before a release, use the
    [nightly build](https://github.com/ppkkkkk/melonRA/releases/tag/nightly), or build it yourself
-   (see below).
+   (see below). The Mac app isn't notarized by Apple, so the first time macOS blocks it: go to
+   **System Settings → Privacy & Security** and click **Open Anyway**.
 2. Set up melonDS as usual (BIOS/firmware are optional, see the original README below).
    Click **Add Folder...** on the main screen (or the **Game folders** list in **Config → Path Settings**) to list your
    games there.

@@ -107,6 +107,7 @@ public:
     void Reset() noexcept;
     void RemapDTCM(u32 newBase, u32 newSize) noexcept;
     void RemapSWRAM() noexcept;
+    void RemapMainRAM() noexcept;
     void RemapNWRAM(int num) noexcept;
     void SetCodeProtection(int region, u32 offset, bool protect) noexcept;
 
@@ -208,6 +209,7 @@ public:
     void Reset() noexcept {}
     void RemapDTCM(u32 newBase, u32 newSize) noexcept {}
     void RemapSWRAM() noexcept {}
+    void RemapMainRAM() noexcept {}
     void RemapNWRAM(int num) noexcept {}
     void SetCodeProtection(int region, u32 offset, bool protect) noexcept {}
 

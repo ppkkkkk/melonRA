@@ -43,6 +43,10 @@ namespace RA
 // are the same submission being retried
 static constexpr int64_t kLeaderboardDedupeWindow = 120;
 
+// the server backdates unlocks by at most 14 days, and ignores the time of
+// anything older
+static constexpr int64_t kMaxBackdate = 14 * 24 * 60 * 60;
+
 static int64_t unixNow()
 {
     return (int64_t)std::time(nullptr);
@@ -236,7 +240,7 @@ void PendingQueue::replay(const std::string& username, const std::string& token,
 
             int64_t elapsed = now - e.time;
             if (elapsed < 1) elapsed = 1;
-            if (elapsed > 0x7FFFFFFF) elapsed = 0x7FFFFFFF;
+            if (elapsed > kMaxBackdate) elapsed = kMaxBackdate;
 
             rc_api_request_t req;
             int result;

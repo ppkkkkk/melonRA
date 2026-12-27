@@ -17,6 +17,17 @@ melonRA versions are `MAJOR.MINOR.PATCH`:
   - DSi: some DSi games that read the cartridge through the TWL SDK no longer hang while loading.
   - OpenGL renderer: fixed an out-of-bounds read, which could also slow the OpenGL renderers down.
   - Build: GCC 16.2 and newer build with link-time optimisation again; dependencies updated.
+- **Fixed (RetroAchievements):** starting a game just as the connection came back after an offline
+  stretch could turn Hardcore on a moment into the game without resetting it. The game is now reset.
+  Hardcore also turns off before saved achievement data is used, not right after.
+- **Fixed (RetroAchievements):** unlocks sent more than 14 days after they were earned are dated 14
+  days back, the most the server accepts, instead of losing their date.
+- **Fixed:** switching from a gamepad to a plain joystick in the input settings could crash.
+- **Fixed (DSi):** the JIT kept its old view of main RAM when a game changed the RAM size (fix by
+  SapphireRhodonite, from WatermelonDS).
+- **Fixed (OpenGL):** fog read the depth buffer while it was still attached for drawing, which could
+  cause glitches on some GPUs (fix by Rafael Caetano, from melonDS Android).
+- **Fixed (macOS):** the app's list of archive types (.zip, .7z and so on) was malformed.
 
 ## 0.5.1
 

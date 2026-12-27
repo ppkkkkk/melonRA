@@ -230,20 +230,13 @@ void EmuInstance::setJoystick(int id)
 
 void EmuInstance::openJoystick()
 {
-    if (controller) SDL_GameControllerClose(controller);
-
-    if (joystick) SDL_JoystickClose(joystick);
+    // also forgets the old controller, as the new one may be a plain joystick
+    closeJoystick();
+    isRumbling = false;
 
     int num = SDL_NumJoysticks();
     if (num < 1)
-    {
-        controller = nullptr;
-        joystick = nullptr;
-        hasRumble = false;
-        hasAccelerometer = false;
-        hasGyroscope = false;
         return;
-    }
 
     if (joystickID >= num)
         joystickID = 0;

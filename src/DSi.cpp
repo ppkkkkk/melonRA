@@ -1368,6 +1368,9 @@ void DSi::UpdateVRAMTimings()
 
 void DSi::ApplyNewRAMSize(u32 size)
 {
+    // the JIT's mappings mirror main RAM at its old size
+    JIT.Memory.RemapMainRAM();
+
     switch (size)
     {
     case 0:

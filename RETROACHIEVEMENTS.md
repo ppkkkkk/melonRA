@@ -72,6 +72,7 @@ persistent queue on top, in `retroachievements/pending_submissions.json`:
 - On the next login, or when the connection comes back, entries are rebuilt
   with rcheevos' request builders. The "seconds since unlock" value is updated
   and the request re-signed, so the server records the original unlock time.
+  The server accepts up to 14 days; anything older is sent as 14 days ago.
 - Each entry has an HMAC-SHA256 under a random per-install key
   (`RetroAchievements.QueueKey` in `melonRA.toml`). Corrupted or edited entries
   are discarded instead of submitted.
@@ -80,16 +81,19 @@ persistent queue on top, in `retroachievements/pending_submissions.json`:
 
 Games played online once can start their achievements without a connection
 (Settings → "Play offline with saved achievement data", on by default).
-Offline play is always Casual: as soon as an answer comes from saved data,
-Hardcore is turned off, and unlocks earned from then on are queued and
-submitted as Casual. Hardcore can't be turned on while offline. Once the
-server answers again, Hardcore comes back if it's set in the settings: right
-away when no game is running, otherwise when the next game starts (switching a
-running game to Hardcore would reset it).
+Offline play is always Casual: Hardcore is turned off before a saved answer is
+used, and unlocks earned from then on are queued and submitted as Casual.
+Hardcore can't be turned on while offline. Once the server answers again,
+Hardcore comes back if it's set in the settings: right away when no game is
+running, otherwise when the next game starts (switching a running game to
+Hardcore would reset it). If the server answers while a game that was just
+started is still loading its achievements, Hardcore comes back and the game is
+reset, so nothing done in Casual carries over.
 
 A connection that drops during an online Hardcore session doesn't change the
 mode: unlocks earned before the drop are queued with the Hardcore flag they
 were earned with and retried, as rcheevos does.
+
 Every request goes through `Manager::send`, which hands it to
 `OfflineCache` in `retroachievements/offline/`:
 
