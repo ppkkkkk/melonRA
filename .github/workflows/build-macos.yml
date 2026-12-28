@@ -39,33 +39,15 @@ jobs:
       - name: Set up CMake
         uses: lukka/get-cmake@latest
       - name: Restore vcpkg cache
-        id: cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-universal-osx-intel-
-      # first run after the switch: start from the old per-architecture caches
-      - name: Restore x86_64 vcpkg cache
-        if: steps.cache.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-x86_64-osx-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-x86_64-osx-
-      - name: Restore arm64 vcpkg cache
-        if: steps.cache.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ github.workspace }}/vcpkg_cache_arm64
-          key: vcpkg-arm64-osx-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-arm64-osx-
-      - name: Merge vcpkg caches
-        if: steps.cache.outputs.cache-matched-key == ''
-        shell: bash
-        run: |
-          mkdir -p vcpkg_cache
-          if [ -d vcpkg_cache_arm64 ]; then cp -Rn vcpkg_cache_arm64/. vcpkg_cache/ || true; rm -rf vcpkg_cache_arm64; fi
+          # the newest cache for these dependencies (each run saves its own, so
+          # packages rebuilt after a runner image update get cached again)
+          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
+            vcpkg-universal-osx-intel-
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -93,11 +75,11 @@ jobs:
             cmake --build --preset release-mac-$a -- -k 0 2>&1 | grep -E "error[: ]" | head -40 | sed 's/^/::error::/' || true
           done
       - name: Save vcpkg cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
       - name: Collect app bundles
         shell: bash
         run: |
