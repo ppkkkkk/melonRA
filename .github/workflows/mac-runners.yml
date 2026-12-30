@@ -1,0 +1,15 @@
+name: Mac runner availability
+on:
+  push:
+    branches:
+      - ci/mac-runners
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers; uname -m; xcodebuild -version; sysctl -n hw.ncpu
