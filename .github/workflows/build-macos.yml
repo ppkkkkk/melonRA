@@ -19,11 +19,11 @@ env:
 
 jobs:
   # Both architectures are built on one Intel runner, one after the other.
-  # GitHub's Apple Silicon runners are short on capacity: jobs waiting for one
-  # are often never picked up and get cancelled.
+  # The Apple Silicon and macos-15-intel runners are short on capacity: jobs
+  # waiting for one are often never picked up and get cancelled.
   build-macos:
     name: Universal binary
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     permissions:
       contents: write
 
@@ -44,10 +44,10 @@ jobs:
           path: ${{ github.workspace }}/vcpkg_cache
           # the newest cache for these dependencies (each run saves its own, so
           # packages rebuilt after a runner image update get cached again)
-          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          key: vcpkg-universal-osx-26-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
           restore-keys: |
-            vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}
-            vcpkg-universal-osx-intel-
+            vcpkg-universal-osx-26-intel-${{ hashFiles('vcpkg.json') }}
+            vcpkg-universal-osx-26-intel-
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-universal-osx-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          key: vcpkg-universal-osx-26-intel-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
       - name: Collect app bundles
         shell: bash
         run: |
